@@ -1,0 +1,24 @@
+FROM golang:1.26.3-alpine@sha256:91eda9776261207ea25fd06b5b7fed8d397dd2c0a283e77f2ab6e91bfa71079d AS build-stage
+WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+RUN CGO_ENABLED=0 GOOS=linux go build -o /devops-app
+
+FROM build-stage AS run-test-stage
+RUN go test -v ./...
+
+FROM gcr.io/distroless/base-debian11@sha256:ac69aa622ea5dcbca0803ca877d47d069f51bd4282d5c96977e0390d7d256455 AS build-release-stage
+
+WORKDIR /
+
+COPY --from=build-stage /devops-app /devops-app
+
+EXPOSE 8080
+
+USER nonroot:nonroot
+
+CMD [ "/devops-app" ]
